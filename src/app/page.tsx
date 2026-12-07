@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 
 // Set once SonoBuddy AI is live on the App Store.
 const APP_STORE_URL = "";
+const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=app.sonobuddy.ai";
 const SONOBUDDY_URL = "https://apps.apple.com/us/app/sonobuddy-ultrasound-reference/id6761020726";
 const SONOPASS_URL = "https://sonopass.com";
 
@@ -61,6 +62,24 @@ function StoreBadge() {
     : <span aria-label="Coming soon to the App Store">{inner}</span>;
 }
 
+function PlayBadge() {
+  return (
+    <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+      className="flex items-center gap-3 rounded-2xl px-5 py-3 text-white" style={{ background: "#000", border: "1px solid rgba(255,255,255,0.25)" }}>
+      <svg width="22" height="24" viewBox="0 0 512 512" aria-hidden="true">
+        <path fill="#34A853" d="M48 32l232 224L48 480c-10-5-16-16-16-29V61c0-13 6-24 16-29z" />
+        <path fill="#FBBC04" d="M352 184l-72 72 72 72 88-50c25-14 25-50 0-64z" />
+        <path fill="#EA4335" d="M48 32c6-3 14-4 22 0l282 152-72 72z" />
+        <path fill="#4285F4" d="M48 480l232-224 72 72L70 480c-8 4-16 3-22 0z" />
+      </svg>
+      <span className="leading-tight">
+        <span className="block text-[10px] font-medium opacity-80">GET IT ON</span>
+        <span className="block text-lg font-semibold">Google Play</span>
+      </span>
+    </a>
+  );
+}
+
 const STEPS = [
   { icon: Camera, title: "Snap or upload", text: "Take a photo of any ultrasound screen or upload a saved image." },
   { icon: Sparkles, title: "Get a walkthrough", text: "The main structures are labeled and the key points explained, with study tips." },
@@ -88,8 +107,8 @@ const FAQ = [
   { q: "Is SonoBuddy AI a diagnostic tool?", a: "No. SonoBuddy AI is a study tool for learning to read ultrasound images. It is not a medical device, is not FDA-cleared, and doesn't provide medical advice, diagnosis or treatment. Don't use it for patient care." },
   { q: "What images can I use?", a: "Any ultrasound image: a photo of a machine screen, a textbook or lecture image, or a saved file. Avoid uploading anything that identifies a patient; the top of the image, where machines show patient details, is blacked out automatically." },
   { q: "Are my images stored?", a: "No. Images are processed to create your walkthrough and aren't stored on our servers. A copy stays on your own device so you can see it in History, and you can turn that off anytime." },
-  { q: "What does it cost?", a: "Every account gets 5 AI study sessions a month for free, with all protocols. SonoBuddy AI Pro on iPhone unlocks unlimited sessions for $9.99/month or $69.99/year." },
-  { q: "Which devices does it work on?", a: "iPhone, and any modern web browser at sonobuddyai.com/app. Your study history syncs to your account." },
+  { q: "What does it cost?", a: "Every account gets 5 AI study sessions a month for free, with all protocols. SonoBuddy AI Pro unlocks unlimited sessions for $9.99/month or $69.99/year, billed through Google Play or the App Store." },
+  { q: "Which devices does it work on?", a: "Android (Google Play), iPhone (coming soon to the App Store), and any modern web browser at sonobuddyai.com/app. Your study history syncs to your account." },
 ];
 
 export default function LandingPage() {
@@ -128,10 +147,11 @@ export default function LandingPage() {
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed md:mx-0" style={{ color: "#ddd6fe" }}>
               Snap or upload any ultrasound image. SonoBuddy AI labels the structures, explains what&apos;s worth noticing and answers your follow-up questions.
             </p>
-            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row md:justify-start sm:justify-center">
+            <div className="mt-8 flex flex-col flex-wrap items-center gap-3 sm:flex-row md:justify-start sm:justify-center">
               <Link href="/app" className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 text-base font-bold transition-transform active:scale-[0.98]" style={{ color: PURPLE }}>
                 Start studying free <ArrowRight size={18} />
               </Link>
+              <PlayBadge />
               <StoreBadge />
             </div>
             <p className="mt-4 text-sm" style={{ color: "#c4b5fd" }}>5 free AI study sessions every month · No credit card</p>
@@ -193,7 +213,7 @@ export default function LandingPage() {
               Come back to any walkthrough with its labeled image and notes. Images stay on your device; only your study notes sync to your account.
             </p>
             <ul className="mt-6 space-y-3">
-              {["Recommendations from the areas you choose to study", "Swipe to delete anything, anytime", "Works on iPhone and on the web"].map((t) => (
+              {["Recommendations from the areas you choose to study", "Swipe to delete anything, anytime", "Works on Android, iPhone and the web"].map((t) => (
                 <li key={t} className="flex items-center gap-3 text-[15px] font-medium">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: "#f5f3ff" }}>
                     <Check size={14} style={{ color: PURPLE }} />
@@ -268,7 +288,7 @@ export default function LandingPage() {
                   <li key={t} className="flex items-center gap-2.5"><Check size={16} style={{ color: "#c4b5fd" }} /> {t}</li>
                 ))}
               </ul>
-              <p className="mt-8 text-sm" style={{ color: "#c4b5fd" }}>Available as an in-app subscription in the iPhone app.</p>
+              <p className="mt-8 text-sm" style={{ color: "#c4b5fd" }}>Available as an in-app subscription in the Android app, and soon on iPhone.</p>
             </div>
           </div>
         </div>
@@ -312,10 +332,11 @@ export default function LandingPage() {
           style={{ background: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)", boxShadow: "0 20px 50px -20px rgba(124,58,237,0.6)" }}>
           <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Your next scan is a lesson.</h2>
           <p className="mx-auto mt-3 max-w-xl text-lg" style={{ color: "#ede9fe" }}>Create a free account and study your first image in under a minute.</p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col flex-wrap items-center justify-center gap-3 sm:flex-row">
             <Link href="/app" className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold" style={{ color: PURPLE }}>
               Start studying free <ArrowRight size={18} />
             </Link>
+            <PlayBadge />
             <StoreBadge />
           </div>
         </div>
