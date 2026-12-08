@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 // Set once SonoBuddy AI is live on the App Store.
-const APP_STORE_URL = "";
+const APP_STORE_URL = "https://apps.apple.com/us/app/sonobuddy-ai/id6835243858";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=app.sonobuddy.ai";
 const SONOBUDDY_URL = "https://apps.apple.com/us/app/sonobuddy-ultrasound-reference/id6761020726";
 const SONOPASS_URL = "https://sonopass.com";

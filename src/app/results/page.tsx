@@ -147,8 +147,17 @@ function ResultsContent() {
 
   function handleExportPDF() {
     setShowExportModal(false);
-    // Give React a tick to close the modal before printing
-    setTimeout(() => window.print(), 100);
+    // Give React a tick to close the modal before printing.
+    // In-app web views ignore window.print(), so use the native print sheet
+    // (it includes Save as PDF / Save to Files) when available.
+    setTimeout(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const w = window as any;
+      const jobName = `SonoBuddy AI — ${analysis.protocolName}`;
+      if (w.webkit?.messageHandlers?.print) w.webkit.messageHandlers.print.postMessage(jobName);
+      else if (w.AndroidPrint?.print) w.AndroidPrint.print(jobName);
+      else window.print();
+    }, 150);
   }
 
   // Follow-up chat
