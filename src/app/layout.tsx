@@ -7,6 +7,8 @@ import BottomNav from "@/components/BottomNav";
 import KeyboardWatcher from "@/components/KeyboardWatcher";
 import PwaInit from "@/components/PwaInit";
 import OnboardingFlow from "@/components/OnboardingFlow";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
+import HeatmapOverlay from "@/components/HeatmapOverlay";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.sonobuddyai.com";
 
@@ -80,6 +82,8 @@ export default function RootLayout({
             <BottomNav />
           </AuthGate>
         </AuthProvider>
+        <AnalyticsTracker />
+        <HeatmapOverlay />
         <Analytics />
       </body>
     </html>

@@ -25,6 +25,7 @@ import { saveScanImage } from "@/lib/scanImages";
 import { useAuth } from "@/components/AuthProvider";
 import { PROTOCOLS, getProtocolById } from "@/lib/protocols";
 import { FREE_SCAN_LIMIT } from "@/lib/plans";
+import { trackEvent } from "@/lib/analytics";
 
 const DEFAULT_PROTOCOL_ID = "efast";
 
@@ -362,6 +363,7 @@ function ScanContent() {
       }).catch((err) => console.error("[scans/save] network error:", err));
 
       refreshProfile();
+      trackEvent("session_done", getProtocolById(effectiveProtocolId)?.name ?? effectiveProtocolId);
       router.push(`/results?protocol=${effectiveProtocolId}`);
     } catch (err) {
       clearInterval(stepInterval);

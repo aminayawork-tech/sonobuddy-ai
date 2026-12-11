@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { PLANS, FREE_SCAN_LIMIT, YEARLY_SALE, planPrice, yearlySaleActive, type PlanKey } from "@/lib/plans";
 import { isAndroidApp } from "@/lib/platform";
+import { trackEvent, logPurchase, flushNow } from "@/lib/analytics";
 import type { PlayPlan } from "@/lib/googleBilling";
 
 interface UpgradeModalProps {
@@ -73,7 +74,22 @@ function PlanOption({
   );
 }
 
-export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProps) {
+export default function UpgradeModal({ onClose: closeModal, limitReached }: UpgradeModalProps) {
+  // Paywall funnel for the analytics dashboard: seen → tapped subscribe → bought, or dismissed
+  const [bought, setBought] = useState(false);
+  useEffect(() => {
+    trackEvent("paywall_view", limitReached ? "limit reached" : window.location.pathname);
+  }, [limitReached]);
+  const onClose = () => {
+    if (!bought) trackEvent("paywall_dismiss");
+    closeModal();
+  };
+  async function recordPurchase(productId: string, price: number | null, currency: string | null) {
+    setBought(true);
+    trackEvent("paywall_purchase", productId);
+    await Promise.all([logPurchase(productId, price, currency), flushNow()]);
+  }
+
   const [loading,  setLoading]  = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -111,18 +127,19 @@ export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProp
 
   // Shared by both a live purchase and a restore — both end with the native
   // side firing iap-purchase-complete/error once StoreKit resolves.
-  function awaitNativeResult(onDone: () => void) {
+  function awaitNativeResult(onDone: () => void, purchase = false) {
     const onComplete = async (e: Event) => {
       window.removeEventListener("iap-purchase-complete", onComplete);
       window.removeEventListener("iap-purchase-error", onError);
       const payload = (e as CustomEvent).detail as string;
       try {
+        if (purchase) await recordPurchase(plan.iapProductId, dollars(price), "USD");
         await fetch("/api/ios/purchase", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ payload }),
         });
-        onClose();
+        closeModal();
         window.location.reload();
       } catch {
         setErrorMsg("Purchase succeeded but sync failed. Please restart the app.");
@@ -150,7 +167,8 @@ export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProp
     try {
       const { buyPlayPlan } = await import("@/lib/googleBilling");
       await buyPlayPlan(playPlan);
-      onClose();
+      await recordPurchase(playPlan.productId, playPlan.price, null);
+      closeModal();
       window.location.reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong.";
@@ -166,7 +184,7 @@ export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProp
     try {
       const { restorePlayPurchases } = await import("@/lib/googleBilling");
       if (await restorePlayPurchases()) {
-        onClose();
+        closeModal();
         window.location.reload();
         return;
       }
@@ -178,6 +196,7 @@ export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProp
   }
 
   function handleUpgrade() {
+    trackEvent("paywall_unlock", planKey);
     if (android) { void handleAndroidUpgrade(); return; }
     setLoading(true);
     setErrorMsg(null);
@@ -189,7 +208,7 @@ export default function UpgradeModal({ onClose, limitReached }: UpgradeModalProp
       return;
     }
 
-    awaitNativeResult(() => setLoading(false));
+    awaitNativeResult(() => setLoading(false), true);
     nativeMH.openPurchase.postMessage(plan.iapProductId);
   }
 
