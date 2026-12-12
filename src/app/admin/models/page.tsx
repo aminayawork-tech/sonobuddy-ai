@@ -80,6 +80,7 @@ export default function ModelComparePage() {
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [enabled, setEnabled] = useState<string[]>(COMPARE_MODELS.map((m) => m.id));
   const [fatal, setFatal] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ total: number; done: number; failed: number; note?: string } | null>(null);
 
   useEffect(() => {
     setResults(load(RESULTS_KEY, {}));
@@ -96,18 +97,26 @@ export default function ModelComparePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageBase64, mediaType: "image/jpeg", protocolId: sample.protocolId, model }),
       });
-      const data = (await res.json()) as Result;
+      const text = await res.text();
+      let data: Result;
+      try {
+        data = JSON.parse(text) as Result;
+      } catch {
+        data = { model, error: res.status === 504 ? "Timed out on the server (took too long)." : `Server error ${res.status}: ${text.slice(0, 120)}` };
+      }
       if (res.status === 401 || res.status === 403) {
         setFatal(data.error ?? "Admins only.");
         return false;
       }
+      setProgress((p) => p && { ...p, done: p.done + 1, failed: p.failed + (data.error ? 1 : 0) });
       setResults((r) => {
         const next = { ...r, [k]: data };
         save(RESULTS_KEY, next);
         return next;
       });
     } catch (err) {
-      setResults((r) => ({ ...r, [k]: { model, error: (err as Error).message } }));
+      setProgress((p) => p && { ...p, done: p.done + 1, failed: p.failed + 1 });
+      setResults((r) => ({ ...r, [k]: { model, error: `Could not reach the server: ${(err as Error).message}` } }));
     } finally {
       setRunning((s) => { const n = new Set(s); n.delete(k); return n; });
     }
@@ -118,6 +127,11 @@ export default function ModelComparePage() {
     setFatal(null);
     const jobs = COMPARE_SAMPLES.flatMap((s) => enabled.map((m) => ({ s, m })))
       .filter(({ s, m }) => !onlyMissing || !results[key(s.file, m)] || results[key(s.file, m)].error);
+    if (jobs.length === 0) {
+      setProgress({ total: 0, done: 0, failed: 0, note: "Everything has already run. Use Re-run all to run it again." });
+      return;
+    }
+    setProgress({ total: jobs.length, done: 0, failed: 0 });
     let stop = false;
     const worker = async () => {
       while (jobs.length && !stop) {
@@ -126,6 +140,7 @@ export default function ModelComparePage() {
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
+    setProgress((p) => p && { ...p, note: stop ? "Stopped." : "Finished." });
   };
 
   const rate = (k: string, r: Rating) => {
@@ -190,6 +205,22 @@ export default function ModelComparePage() {
           roughly $2 in Anthropic usage. Rate each answer with ✓ / ~ / ✗; the &ldquo;keyword hit&rdquo; check is only a quick hint
           (does the answer mention the known finding?). Results stay in this browser.
         </p>
+        {progress && (
+          <div className="mt-4 rounded-2xl bg-white px-4 py-3" style={{ boxShadow: "0 1px 2px rgba(14,23,38,0.06)" }}>
+            {progress.total > 0 && (
+              <>
+                <div className="flex items-center justify-between text-[14px] font-semibold">
+                  <span>{running.size > 0 ? `Running ${running.size} now (each scan takes about 10–60 seconds)` : progress.note}</span>
+                  <span className="tabular-nums">{progress.done} / {progress.total} done{progress.failed ? <span className="text-red-600"> · {progress.failed} failed</span> : null}</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(3, (progress.done / progress.total) * 100)}%`, background: ACCENT }} />
+                </div>
+              </>
+            )}
+            {progress.total === 0 && <p className="text-[14px] text-slate-600">{progress.note}</p>}
+          </div>
+        )}
         {fatal && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[14px] text-red-700">{fatal}</p>}
 
         {/* Scoreboard */}
