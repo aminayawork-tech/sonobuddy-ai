@@ -31,19 +31,36 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Keyed on the user id, not the user object: Supabase hands out a new object on every
+  // token refresh / tab focus, and re-checking then would blank and reset the dashboard.
+  const userId = user?.id;
   useEffect(() => {
-    if (!user || !supabaseConfigured) return;
+    if (!userId || !supabaseConfigured) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsAdmin(null);
     setError(null);
-    createClient().rpc("is_admin").then(({ data, error: e }) => {
+    (async () => {
+      const supabase = createClient();
+      let res = await supabase.rpc("is_admin");
+      if (res.error) {
+        // One retry covers a token that was mid-refresh or a brief network blip.
+        await new Promise((r) => setTimeout(r, 800));
+        res = await supabase.rpc("is_admin");
+      }
       if (cancelled) return;
-      if (e) setError("Admin check failed. Run supabase/migrations/007_analytics.sql in Supabase → SQL Editor.");
-      setIsAdmin(!e && data === true);
-    });
+      if (res.error) {
+        const msg = res.error.message || "";
+        setError(/function|does not exist|schema cache/i.test(msg)
+          ? "Admin check failed. Run supabase/migrations/007_analytics.sql in Supabase → SQL Editor."
+          : /jwt|token|expired|auth/i.test(msg)
+          ? "Your sign-in expired. Sign out and sign back in."
+          : `Admin check failed: ${msg || "network error"}. Reload the page to try again.`);
+      }
+      setIsAdmin(!res.error && res.data === true);
+    })();
     return () => { cancelled = true; };
-  }, [user]);
+  }, [userId]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
