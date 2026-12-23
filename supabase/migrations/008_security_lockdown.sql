@@ -55,14 +55,16 @@ create policy "users own their scan history" on public.scan_history
 
 -- Analytics: anyone using the app may add rows; only admins read, clear or re-label them
 create policy "anyone adds events" on public.analytics_events
-  for insert to anon, authenticated with check (true);
+  for insert to anon, authenticated
+  with check (platform in ('web', 'ios', 'android') and env in ('prod', 'test'));
 create policy "admins read events" on public.analytics_events
   for select to authenticated using (public.is_admin());
 create policy "admins delete events" on public.analytics_events
   for delete to authenticated using (public.is_admin());
 
 create policy "anyone adds purchases" on public.purchases
-  for insert to anon, authenticated with check (is_test = false);
+  for insert to anon, authenticated
+  with check (is_test = false and platform in ('ios', 'android') and env in ('prod', 'test'));
 create policy "admins read purchases" on public.purchases
   for select to authenticated using (public.is_admin());
 create policy "admins mark test purchases" on public.purchases
@@ -97,8 +99,23 @@ revoke execute on function public.increment_scan_count(uuid) from public, anon, 
 grant  execute on function public.check_scan_status(uuid)    to service_role;
 grant  execute on function public.increment_scan_count(uuid) to service_role;
 
--- The admin check is safe for anyone (it only answers for the caller).
-grant execute on function public.is_admin() to anon, authenticated;
+-- Signup trigger: runs on its own, never called from the app.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- Admin check + dashboard: signed-in only (each one checks is_admin() itself).
+revoke execute on function public.is_admin()                            from public, anon;
+revoke execute on function public.analytics_overview(text, text)        from public, anon;
+revoke execute on function public.analytics_days(text, text)            from public, anon;
+revoke execute on function public.analytics_day(text, text, date)       from public, anon;
+revoke execute on function public.analytics_screens(text, text, date)   from public, anon;
+grant  execute on function public.is_admin()                            to authenticated;
+grant  execute on function public.analytics_overview(text, text)        to authenticated;
+grant  execute on function public.analytics_days(text, text)            to authenticated;
+grant  execute on function public.analytics_day(text, text, date)       to authenticated;
+grant  execute on function public.analytics_screens(text, text, date)   to authenticated;
+
+-- Fixed search path (Advisor: "Function Search Path Mutable")
+alter function public.set_updated_at() set search_path = '';
 
 -- Make the API pick up the changes right away
 notify pgrst, 'reload schema';
