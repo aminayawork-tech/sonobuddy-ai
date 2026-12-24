@@ -2,9 +2,11 @@ import type { NextConfig } from "next";
 
 // Safety check: anything in a NEXT_PUBLIC_ variable is shipped to every visitor's browser.
 // Stop the build (and dev server) if an admin/secret Supabase key ends up in one.
-function isAdminKey(value: string): boolean {
-  if (value.includes("sb_secret_")) return true;
-  const parts = value.trim().split(".");
+function isAdminKey(raw: string): boolean {
+  const value = raw.trim();
+  // The whole value must be the key (a commit message that merely mentions one is fine).
+  if (/^sb_secret_[A-Za-z0-9_-]+$/.test(value)) return true;
+  const parts = value.split(".");
   if (parts.length === 3 && parts[0].startsWith("eyJ")) {
     try {
       const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
@@ -18,7 +20,8 @@ function isAdminKey(value: string): boolean {
 
 const secretKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const leaked = Object.entries(process.env)
-  .filter(([name, value]) => name.startsWith("NEXT_PUBLIC_") && value &&
+  // NEXT_PUBLIC_VERCEL_* are Vercel's own (commit message, branch, ...), never keys.
+  .filter(([name, value]) => name.startsWith("NEXT_PUBLIC_") && !name.startsWith("NEXT_PUBLIC_VERCEL_") && value &&
     (isAdminKey(value) || (!!secretKey && value.trim() === secretKey)))
   .map(([name]) => name);
 
