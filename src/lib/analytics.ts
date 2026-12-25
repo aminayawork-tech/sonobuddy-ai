@@ -23,6 +23,7 @@ type EventRow = {
   layer?: "content" | "fixed";
   vw?: number;
   vh?: number;
+  country?: string;
   created_at: string;
   day: string;
 };
@@ -41,6 +42,24 @@ let started = false;
 let queue: EventRow[] = [];
 let flushing = false;
 let currentScreen = "/";
+
+// Country (2-letter code) from /api/geo, looked up once a day and kept on the
+// device. Events are sent without it until it's known, or if the database
+// doesn't have the column yet.
+const COUNTRY_KEY = "sbai_analytics_country";
+let country: string | undefined;
+let countryColumn = true;
+async function loadCountry() {
+  try {
+    const saved = JSON.parse(safeGet(COUNTRY_KEY) || "null") as { c: string | null; at: number } | null;
+    if (saved && Date.now() - saved.at < 24 * 60 * 60 * 1000) { country = saved.c ?? undefined; return; }
+    const res = await fetch("/api/geo", { cache: "no-store" });
+    if (!res.ok) return;
+    const { country: c } = (await res.json()) as { country: string | null };
+    country = c && /^[A-Z]{2}$/.test(c) ? c : undefined;
+    safeSet(COUNTRY_KEY, JSON.stringify({ c: country ?? null, at: Date.now() }));
+  } catch { /* offline: try again next launch */ }
+}
 
 function randomId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -136,6 +155,7 @@ function push(row: Omit<EventRow, "platform" | "env" | "install_id" | "session_i
     session_id: sessionId(),
     created_at: now.toISOString(),
     day: now.toISOString().slice(0, 10),
+    ...(country && countryColumn ? { country } : {}),
     ...row,
   });
   if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE);
@@ -211,7 +231,12 @@ async function flush() {
   flushing = true;
   const batch = queue.slice(0, 200);
   try {
-    const { error } = await createClient().from("analytics_events").insert(batch);
+    let { error } = await createClient().from("analytics_events").insert(batch);
+    if (error && /country/i.test(error.message || "")) {
+      // The database doesn't have the country column yet: send without it.
+      countryColumn = false;
+      ({ error } = await createClient().from("analytics_events").insert(batch.map((r) => { const copy = { ...r }; delete copy.country; return copy; })));
+    }
     if (!error) {
       queue = queue.slice(batch.length);
       safeSet(QUEUE_KEY, JSON.stringify(queue));
@@ -231,6 +256,7 @@ export function startAnalytics() {
   if (started || typeof window === "undefined") return;
   if (window.self !== window.top) return; // heatmap preview frame
   started = true;
+  void loadCountry();
   try {
     const saved = JSON.parse(safeGet(QUEUE_KEY) || "[]");
     if (Array.isArray(saved)) queue = saved.slice(-MAX_QUEUE);
