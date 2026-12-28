@@ -191,6 +191,8 @@ export default function AnalyticsDashboard() {
   const [detail, setDetail] = useState<Detail>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [upload, setUpload] = useState<ReturnType<typeof uploadStatus> | null>(null);
   const [testDevice, setTestDevice] = useState(false);
   useEffect(() => setTestDevice(isTestDevice()), []);
@@ -238,6 +240,8 @@ export default function AnalyticsDashboard() {
         purchaseRows = (data ?? []) as Purchase[];
       }
       setPurchases(purchaseRows);
+      setUpdatedAt(new Date());
+      setRefreshTick((n) => n + 1);
 
     } catch (err) {
       const msg = (err as Error).message || '';
@@ -256,6 +260,14 @@ export default function AnalyticsDashboard() {
     setUpload(uploadStatus());
   }, [load]);
 
+  // Live: reload every 60 seconds while the tab is open, and right away when you come back to it
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') void load(); };
+    const id = window.setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [load]);
+
   // Taps for the heatmap screen
   useEffect(() => {
     if (!supabase || !selected || detail !== 'heatmap') return;
@@ -269,7 +281,7 @@ export default function AnalyticsDashboard() {
       if (!cancelled) setPoints(((data ?? []) as HeatPoint[]).filter((p) => p.x != null && p.y != null));
     })();
     return () => { cancelled = true; };
-  }, [supabase, selected, src.platform, env, day, detail]);
+  }, [supabase, selected, src.platform, env, day, detail, refreshTick]);
 
   const sendHeat = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage({ type: 'sbai-heat', points, show: showHeat }, window.location.origin);
@@ -357,6 +369,12 @@ export default function AnalyticsDashboard() {
             <select value={source} onChange={(e) => setSource(e.target.value as SourceKey)} className="md:hidden h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white">
               {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
+            {updatedAt && (
+              <span className="hidden lg:flex items-center gap-1.5 text-[12px] font-semibold text-slate-500" title="Refreshes every minute">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Live · {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </span>
+            )}
             <button onClick={() => void load()} className="h-10 px-5 rounded-full text-[14px] font-bold text-white" style={{ backgroundColor: ACCENT }}>
               {loading ? 'Loading…' : 'Refresh'}
             </button>

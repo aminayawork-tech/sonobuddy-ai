@@ -16,6 +16,7 @@ import { CATEGORIES, CATEGORY_PILL, type Category } from "@/lib/protocols";
 import { CATEGORY_ICON } from "@/lib/categoryIcons";
 import { FREE_SCAN_LIMIT, YEARLY_SALE, yearlySaleActive } from "@/lib/plans";
 import { isAndroidApp } from "@/lib/platform";
+import { isHeatmapPreview } from "@/lib/analytics";
 import {
   EMPTY_ANSWERS, OPEN_AUTH_EVENT, OPEN_ONBOARDING_EVENT, getOnboarding, saveOnboarding,
   type OnboardingAnswers, type StudyRole,
@@ -166,6 +167,8 @@ export default function OnboardingFlow() {
   // Decide whether to show anything, and sync saved answers to the profile.
   useEffect(() => {
     if (typeof window === "undefined" || loading || onMarketingPage) return;
+    // The admin heatmap preview must show the plain screen, not the viewer's own popups
+    if (isHeatmapPreview()) return;
     const params = new URLSearchParams(window.location.search);
     const local = getOnboarding();
     setAndroid(isAndroidApp());

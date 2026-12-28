@@ -123,6 +123,12 @@ export function normalizeScreen(pathname: string): string {
   return (pathname || "/").replace(/\/$/, "") || "/";
 }
 
+// True inside the admin dashboard's heatmap preview frame (a screen loaded with ?heatmap=1).
+export function isHeatmapPreview(): boolean {
+  if (typeof window === "undefined" || window.self === window.top) return false;
+  return new URLSearchParams(window.location.search).has("heatmap");
+}
+
 function excluded(screen: string) {
   if (screen.startsWith("/admin")) return true;
   if (typeof window === "undefined") return true;
