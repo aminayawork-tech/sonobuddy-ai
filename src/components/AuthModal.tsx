@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Eye, EyeOff, Loader2, X } from "lucide-react";
@@ -25,7 +25,50 @@ export default function AuthModal({ onClose, reason, initialMode = "signin" }: A
   const [error,    setError]    = useState<string | null>(null);
   const [sent,     setSent]     = useState(false); // email sent (confirm or reset)
 
+  const [notice,   setNotice]   = useState<string | null>(null); // on the "check your email" screen
+  const [resendIn, setResendIn] = useState(0);
+
   const supabase = createClient();
+
+  // Supabase accepts one confirmation email a minute.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn(resendIn - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  // The email link opens in a browser, so the app doesn't know it was tapped.
+  // They typed their password a moment ago: sign in with it here.
+  async function handleConfirmed() {
+    setNotice(null);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (!error) { onClose(); router.push("/scan"); return; }
+      setNotice(
+        error.code === "email_not_confirmed"
+          ? "Your email isn't confirmed yet. Open the email, tap the link, then press Confirm my email."
+          : error.code === "invalid_credentials"
+          ? "That didn't match an account. If you've signed up before, sign in with your original password or reset it."
+          : "We couldn't sign you in. Check your connection and try again."
+      );
+    } catch {
+      setNotice("We couldn't sign you in. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    setNotice(null);
+    setResendIn(60);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    setNotice(error ? "That didn't send. Wait a minute and try again." : "Sent. Check your spam folder too.");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,6 +86,7 @@ export default function AuthModal({ onClose, reason, initialMode = "signin" }: A
         });
         if (error) throw error;
         setSent(true);
+        setResendIn(60);
       } else if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
@@ -67,7 +111,7 @@ export default function AuthModal({ onClose, reason, initialMode = "signin" }: A
     <div
       className="keyboard-overlay z-[120] flex items-center justify-center overflow-y-auto px-4 py-6"
       style={{ background: "rgba(0,0,0,0.45)" }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      onClick={(e) => { if (e.target === e.currentTarget && !sent) onClose(); }}>
 
       <div
         className="relative m-auto w-full max-w-sm rounded-2xl border p-7 shadow-2xl"
@@ -102,14 +146,40 @@ export default function AuthModal({ onClose, reason, initialMode = "signin" }: A
             <p className="mt-1 text-sm" style={{ color: "#64748b" }}>
               {mode === "forgot"
                 ? <>We sent a password reset link to <strong>{email}</strong>. Click it to set a new password.</>
-                : <>We sent a confirmation link to <strong>{email}</strong>. Click it to activate your account.</>}
+                : <>We sent a link to <strong>{email}</strong>. Tap it, confirm your email, then come back here.</>}
             </p>
-            <button
-              onClick={onClose}
-              className="mt-5 w-full rounded-xl py-2.5 text-sm font-bold text-white"
-              style={{ background: "#7c3aed" }}>
-              Got it
-            </button>
+            {notice && (
+              <p role="status" className="mt-4 rounded-xl border px-3 py-2.5 text-sm"
+                style={{ borderColor: "#ddd6fe", background: "#f5f3ff", color: "#6d28d9" }}>
+                {notice}
+              </p>
+            )}
+            {mode === "signup" ? (
+              <>
+                <button
+                  onClick={handleConfirmed}
+                  disabled={loading}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                  style={{ background: "#7c3aed" }}>
+                  {loading && <Loader2 size={14} className="animate-spin" />}
+                  I confirmed my email
+                </button>
+                <button
+                  onClick={handleResend}
+                  disabled={resendIn > 0}
+                  className="mt-3 text-sm font-semibold underline disabled:no-underline disabled:opacity-60"
+                  style={{ color: "#7c3aed" }}>
+                  {resendIn > 0 ? `Send it again in ${resendIn}s` : "Send it again"}
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={onClose}
+                className="mt-5 w-full rounded-xl py-2.5 text-sm font-bold text-white"
+                style={{ background: "#7c3aed" }}>
+                Got it
+              </button>
+            )}
           </div>
         ) : (
           <>
