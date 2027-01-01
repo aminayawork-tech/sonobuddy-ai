@@ -155,7 +155,8 @@ function PhoneIllustration() {
 export default function OnboardingFlow() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const pathname = usePathname();
-  const onMarketingPage = pathname === "/" || pathname.startsWith("/privacy") || pathname.startsWith("/terms") || pathname.startsWith("/support") || pathname.startsWith("/admin");
+  // Pages opened from a link or an email: the tour would cover the button they came for.
+  const onMarketingPage = pathname === "/" || pathname.startsWith("/auth/") || pathname.startsWith("/privacy") || pathname.startsWith("/terms") || pathname.startsWith("/support") || pathname.startsWith("/admin");
   const [mode, setMode] = useState<"full" | "personalize" | null>(null);
   const [step, setStep] = useState<Step>("hook");
   const [answers, setAnswers] = useState<OnboardingAnswers>(EMPTY_ANSWERS);

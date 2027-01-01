@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
+import ResendConfirmation from "@/components/ResendConfirmation";
 
 function AuthErrorContent() {
   const params = useSearchParams();
@@ -37,17 +38,17 @@ function AuthErrorContent() {
         </div>
 
         <h1 className="text-lg font-bold mb-2" style={{ color: "#1a2235" }}>
-          {isReset ? "Reset link expired" : "Link expired or invalid"}
+          {isReset ? "Reset link expired" : "This link was already used"}
         </h1>
 
         <p className="text-sm mb-2" style={{ color: "#64748b" }}>
           {isReset
             ? "This password reset link has already been used or has expired."
-            : "This confirmation link was already used or has expired. If you already confirmed your email, just sign in."}
+            : "Your email is probably confirmed already. Try signing in with your email and password."}
         </p>
 
-        <p className="text-sm mb-6" style={{ color: "#94a3b8" }}>
-          Links expire after 1 hour and can only be clicked once.
+        <p className="text-sm mb-6" style={{ color: "#64748b" }}>
+          Each link works once and expires after a while.
         </p>
 
         <div className="flex flex-col gap-2">
@@ -66,6 +67,8 @@ function AuthErrorContent() {
             Back to home
           </a>
         </div>
+
+        {!isReset && <ResendConfirmation />}
       </div>
     </div>
   );
