@@ -21,6 +21,7 @@ import DisclaimerBanner from "@/components/DisclaimerBanner";
 import AuthModal from "@/components/AuthModal";
 import UpgradeModal from "@/components/UpgradeModal";
 import ProBanner from "@/components/ProBanner";
+import SampleScanCard from "@/components/SampleScanCard";
 import { saveScanImage } from "@/lib/scanImages";
 import { useAuth } from "@/components/AuthProvider";
 import { PROTOCOLS, getProtocolById } from "@/lib/protocols";
@@ -392,6 +393,13 @@ function ScanContent() {
           </p>
         </div>
 
+        {/* Sample first: everyone can see what a walkthrough looks like before uploading */}
+        {!image && !isAnalyzing && (
+          <div className="mb-5">
+            <SampleScanCard from="scan" />
+          </div>
+        )}
+
         {/* Premium / usage */}
         <div className="mb-5">
           <ProBanner compact />
@@ -623,7 +631,7 @@ function ScanContent() {
                   <button onClick={() => setShowAuthModal(true)}
                     className="flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-lg font-bold text-white transition-all hover:opacity-90 active:scale-95"
                     style={{ background: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)", boxShadow: "0 10px 28px rgba(124,58,237,0.32)" }}>
-                    <Zap size={19} /> Sign in to Start Scanning
+                    <Zap size={19} /> Create a free account to scan
                   </button>
                   <p className="text-center text-xs" style={{ color: "#94a3b8" }}>
                     Free account · 5 scans/month · No credit card
@@ -648,14 +656,6 @@ function ScanContent() {
                     </button>
                   )}
 
-                  {!image && !isFreeAtLimit && (
-                    <button onClick={() => { setAnalysisError(null); runAnalysis(); }}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border py-3 text-sm font-medium hover:bg-white"
-                      style={{ borderColor: "#e2e8f0", color: "#64748b" }}>
-                      <CheckCircle size={14} style={{ color: "#7c3aed" }} />
-                      Try a demo analysis without uploading
-                    </button>
-                  )}
                 </>
               )}
             </>

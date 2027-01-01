@@ -7,6 +7,7 @@ import { CheckCircle, LogIn, Shield, UserPlus, Zap } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { supabaseConfigured } from "@/lib/supabase/client";
 import AuthModal from "@/components/AuthModal";
+import SampleScanCard from "./SampleScanCard";
 import { OPEN_AUTH_EVENT } from "@/lib/onboarding";
 
 // Pages that must stay reachable without an account — legal pages Apple
@@ -51,6 +52,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   // The marketing page at "/" is public; the app itself lives at /app.
   const isPublicPath = pathname === "/" || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p));
 
+  // Open without an account: the built-in sample walkthrough, and the Scan screen (looking is free;
+  // studying your own image asks for an account there, and the AI services check sign-in too).
+  const isPreviewPath = pathname === "/results" || pathname === "/scan";
+  if (supabaseConfigured && isPreviewPath && !loading && !user) {
+    return (
+      <>
+        {children}
+        {authOpen && <AuthModal onClose={() => setAuthOpen(false)} initialMode={authMode} />}
+      </>
+    );
+  }
+
   // Not configured yet (local dev without Supabase env vars) — don't gate.
   if (!supabaseConfigured || isPublicPath || loading || user) {
     return <>{children}</>;
@@ -93,7 +106,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
       <div className="flex justify-center gap-3 px-6 pb-10 flex-wrap">
         {[
-          { icon: Zap, label: "31 Protocols" },
+          { icon: Zap, label: "34 Protocols" },
           { icon: Shield, label: "HIPAA-ready" },
         ].map(({ icon: Icon, label }) => (
           <span key={label} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
@@ -105,6 +118,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       </div>
 
       <div className="px-6 space-y-3 pb-4">
+        <SampleScanCard from="welcome" />
+
         <button
           onClick={() => openAuth("signup")}
           className="w-full flex items-center justify-center gap-2.5 py-4 rounded-2xl font-bold text-lg transition-all active:scale-95"
