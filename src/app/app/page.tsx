@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import NavBar from "@/components/NavBar";
 import ProBanner from "@/components/ProBanner";
+import SampleScanCard from "@/components/SampleScanCard";
 import { useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
 import { FREE_SCAN_LIMIT } from "@/lib/plans";
@@ -145,6 +146,9 @@ export default function HomePage() {
             Open camera <ArrowRight size={14} />
           </span>
         </Link>
+
+        {/* Until the first session is done, offer the sample right under the main button */}
+        {totalScans === 0 && <SampleScanCard from="home" />}
 
         {/* ── Premium ─────────────────────────────────────────── */}
         <ProBanner />

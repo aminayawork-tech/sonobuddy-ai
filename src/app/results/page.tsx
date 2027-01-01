@@ -27,7 +27,10 @@ import {
 import type { ChatMessage } from "@/app/api/chat/route";
 import ConfidenceBadge from "@/components/ConfidenceBadge";
 import { getProtocolById } from "@/lib/protocols";
-import { getMockAnalysis, type AnalysisResult } from "@/lib/mock-analysis";
+import type { AnalysisResult } from "@/lib/mock-analysis";
+import { SAMPLE_IMAGE, SAMPLE_PROTOCOL_ID, getSampleAnalysis } from "@/lib/sampleScan";
+import AfterResultCard from "@/components/AfterResultCard";
+import { useAuth } from "@/components/AuthProvider";
 
 const ALERT_CONFIG: Record<string, {
   border: string; bg: string; labelBg: string; labelText: string;
@@ -105,11 +108,15 @@ function AnnotatedImagePlaceholder({ labels, alertLevel }: { labels: AnalysisRes
 
 function ResultsContent() {
   const searchParams = useSearchParams();
-  const protocolId = searchParams.get("protocol") ?? "efast";
-  const protocol = getProtocolById(protocolId);
+    const { user } = useAuth();
+  const wantsSample = searchParams.get("sample") === "1";
 
-  const [analysis, setAnalysis] = useState<AnalysisResult>(() => getMockAnalysis(protocolId));
-  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  // With no result waiting (the sample link, a reload, a shared link) this screen shows the built-in
+  // sample, clearly marked as one, so a sample can never be mistaken for someone's own image.
+  const [sample, setSample] = useState(wantsSample);
+  const [analysis, setAnalysis] = useState<AnalysisResult>(getSampleAnalysis);
+  const [capturedImage, setCapturedImage] = useState<string | null>(wantsSample ? SAMPLE_IMAGE : null);
+  const loadedRef = useRef(false);
   const [reviewConfirmed, setReviewConfirmed] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -117,6 +124,9 @@ function ResultsContent() {
   const [reportNote, setReportNote] = useState("");
   const [reportSent, setReportSent] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+
+  const protocolId = sample ? SAMPLE_PROTOCOL_ID : searchParams.get("protocol") ?? SAMPLE_PROTOCOL_ID;
+  const protocol = getProtocolById(protocolId);
 
   async function handleShare() {
     const shareData = {
@@ -228,21 +238,28 @@ function ResultsContent() {
   }
 
   useEffect(() => {
+    if (wantsSample || loadedRef.current) return;
+    loadedRef.current = true;
     try {
       const stored = sessionStorage.getItem("lastAnalysis");
-      if (stored) {
-        setAnalysis(JSON.parse(stored));
-        sessionStorage.removeItem("lastAnalysis");
+      if (!stored) {
+        setSample(true);
+        setCapturedImage(SAMPLE_IMAGE);
+        return;
       }
+      setAnalysis(JSON.parse(stored));
+      sessionStorage.removeItem("lastAnalysis");
       const img = sessionStorage.getItem("lastImage");
       if (img) {
         setCapturedImage(img);
         sessionStorage.removeItem("lastImage");
       }
     } catch {
-      // sessionStorage unavailable or parse error — keep mock
+      // sessionStorage unavailable or parse error — show the sample
+      setSample(true);
+      setCapturedImage(SAMPLE_IMAGE);
     }
-  }, []);
+  }, [wantsSample]);
 
   const cfg = ALERT_CONFIG[analysis.alertLevel] ?? ALERT_CONFIG.none;
   const AlertIcon = cfg.icon;
@@ -292,9 +309,18 @@ function ResultsContent() {
           <span className="text-2xl">{protocol?.icon}</span>
           <div>
             <h1 className="text-xl font-extrabold" style={{ color: "#1a2235" }}>{analysis.protocolName}</h1>
-            <p className="text-sm" style={{ color: "#5a6a85" }}>AI Analysis Results</p>
+            <p className="text-sm" style={{ color: "#5a6a85" }}>{sample ? "Sample walkthrough" : "AI Analysis Results"}</p>
           </div>
         </div>
+
+        {sample && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3" style={{ borderColor: "#ddd6fe", background: "#f5f3ff" }}>
+            <Info size={15} className="mt-0.5 shrink-0" style={{ color: "#7c3aed" }} />
+            <p className="text-sm leading-relaxed" style={{ color: "#5b21b6" }}>
+              <b>This is a sample.</b> It&apos;s a computer-made practice image, not a real patient. Your own images get a walkthrough just like this.
+            </p>
+          </div>
+        )}
 
         {/* Alert banner */}
         {analysis.alertMessage && (
@@ -340,7 +366,7 @@ function ResultsContent() {
                 <div className="absolute bottom-2 right-2">
                   <span className="rounded-full text-xs font-semibold text-white px-2.5 py-1"
                     style={{ background: "rgba(0,0,0,0.70)", border: "1px solid rgba(255,255,255,0.2)" }}>
-                    AI Analysis Active
+                    {sample ? "Sample image" : "AI Analysis Active"}
                   </span>
                 </div>
               </div>
@@ -429,6 +455,8 @@ function ResultsContent() {
           <h2 className="mb-3 font-semibold" style={{ color: "#1a2235" }}>AI Summary</h2>
           <p className="text-sm leading-relaxed" style={{ color: "#5a6a85" }}>{analysis.summary}</p>
         </Card>
+
+        <AfterResultCard sample={sample} />
 
         {/* Recommendations */}
         <Card className="mb-5">
@@ -618,8 +646,8 @@ function ResultsContent() {
           </div>
         )}
 
-        {/* Follow-up chat — inline card */}
-        <div ref={chatSectionRef} className="mt-5 rounded-2xl border shadow-sm overflow-hidden" data-print="hide" style={{ borderColor: "#dde4ee", background: "#ffffff" }}>
+        {/* Follow-up chat — inline card (signed-in members only, like the chat service) */}
+        {user && <div ref={chatSectionRef} className="mt-5 rounded-2xl border shadow-sm overflow-hidden" data-print="hide" style={{ borderColor: "#dde4ee", background: "#ffffff" }}>
           <div className="flex items-center gap-2.5 border-b px-5 py-4" style={{ borderColor: "#dde4ee", background: "#f8fafc" }}>
             <MessageCircle size={16} style={{ color: "#7c3aed" }} />
             <div className="flex-1">
@@ -695,7 +723,7 @@ function ResultsContent() {
               </span>
             </button>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Report Error modal */}

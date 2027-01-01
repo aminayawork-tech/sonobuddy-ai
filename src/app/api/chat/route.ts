@@ -3,6 +3,9 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+// Same switch as /api/analyze: only off in local development without Supabase
+const AUTH_ENABLED = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -14,6 +17,13 @@ export async function POST(req: NextRequest) {
 
     if (!question) {
       return NextResponse.json({ error: "question is required" }, { status: 400 });
+    }
+
+    // Members only, like /api/analyze: each answer is a paid AI call
+    if (AUTH_ENABLED) {
+      const { createClient } = await import("@/lib/supabase/server");
+      const { data: { user } } = await (await createClient()).auth.getUser();
+      if (!user) return NextResponse.json({ error: "Please sign in to ask questions." }, { status: 401 });
     }
 
     const systemPrompt = `You are SonoBuddy AI, an AI ultrasound study companion and educator. You are answering a follow-up study question from a learner about an ultrasound image they submitted for an educational AI walkthrough.

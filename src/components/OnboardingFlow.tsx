@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import UpgradeModal from "@/components/UpgradeModal";
+import SampleScanCard from "./SampleScanCard";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES, CATEGORY_PILL, type Category } from "@/lib/protocols";
 import { CATEGORY_ICON } from "@/lib/categoryIcons";
@@ -156,7 +157,7 @@ export default function OnboardingFlow() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const pathname = usePathname();
   // Pages opened from a link or an email: the tour would cover the button they came for.
-  const onMarketingPage = pathname === "/" || pathname.startsWith("/auth/") || pathname.startsWith("/privacy") || pathname.startsWith("/terms") || pathname.startsWith("/support") || pathname.startsWith("/admin");
+  const onMarketingPage = pathname === "/" || pathname.startsWith("/auth/") || pathname.startsWith("/privacy") || pathname.startsWith("/terms") || pathname.startsWith("/support") || pathname.startsWith("/admin") || pathname === "/results";
   const [mode, setMode] = useState<"full" | "personalize" | null>(null);
   const [step, setStep] = useState<Step>("hook");
   const [answers, setAnswers] = useState<OnboardingAnswers>(EMPTY_ANSWERS);
@@ -462,6 +463,8 @@ export default function OnboardingFlow() {
               style={{ borderColor: "#ddd6fe", color: ACCENT }}>
               I already have an account
             </button>
+            <p className="mb-3 mt-7 text-center text-[13px] font-semibold" style={{ color: MUTED }}>Not ready yet?</p>
+            <SampleScanCard from="tour-end" onOpen={() => { void persist(answers); setMode(null); }} />
           </>
         )}
       </div>
@@ -479,6 +482,9 @@ export default function OnboardingFlow() {
                 <ChevronRight size={16} color={step === "offer" ? MUTED : "#ffffff"} />
               </span>
             </button>
+            {step === "how" && mode === "full" && (
+              <div className="mt-3"><SampleScanCard from="tour" onOpen={() => setMode(null)} /></div>
+            )}
             {(step === "hook" || step === "how") && mode === "full" && (
               <button onClick={() => openAuth("signin")} className="mt-3 block w-full text-center text-[14px] font-semibold" style={{ color: BODY }}>
                 I already have an account
